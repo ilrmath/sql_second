@@ -1,0 +1,1407 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>関係演算ウィザード（選択・結合・射影 / 安定版）</title>
+<style>
+  :root{
+    --bg:#f0f2f5;
+    --card:#ffffff;
+    --ink:#1f2937;
+    --muted:#6b7280;
+    --stroke:#e5e7eb;
+    --accent:#3498db;
+    --good:#16a34a;
+    --bad:#e06c75;
+    --shadow:0 10px 30px rgba(16,24,40,.10);
+    --shadow2:0 18px 55px rgba(16,24,40,.18);
+    --editorH:62.4vh;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    overflow:hidden; /* 左だけスクロール */
+  }
+
+  /* ===== 左：スクロール ===== */
+  .leftPane{
+    width:45vw;
+    height:100vh;
+    overflow-y:auto;
+    overflow-x:hidden;
+    padding:14px 16px 18px;
+  }
+  header{ margin:0 0 10px; }
+  header h1{ margin:0 0 6px; font-size:18px; }
+  header p{ margin:0; color:var(--muted); font-size:13px; line-height:1.55; }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--stroke);
+    border-radius:14px;
+    box-shadow:var(--shadow);
+    overflow:hidden;
+  }
+  .card-h{
+    padding:12px 12px 10px;
+    border-bottom:1px solid var(--stroke);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .title{ font-weight:900; font-size:13px; }
+  .pill{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 10px;
+    border-radius:999px;
+    border:1px solid var(--stroke);
+    background:#fff;
+    font-size:12px;
+    font-weight:900;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+  .dot{ width:8px; height:8px; border-radius:999px; background:var(--muted); }
+  .dot.good{ background:var(--good); }
+  .dot.bad{ background:var(--bad); }
+
+  .body{ padding:12px; }
+
+  .step{
+    border:1px solid var(--stroke);
+    border-radius:14px;
+    padding:12px;
+    margin-bottom:12px;
+    background:#fff;
+  }
+  .step h2{
+    margin:0 0 8px;
+    font-size:14px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .badge{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    padding:5px 10px;
+    border-radius:999px;
+    font-size:12px;
+    font-weight:900;
+    border:1px solid var(--stroke);
+    color:var(--muted);
+    background:#fff;
+    white-space:nowrap;
+  }
+  .badge.ok{ color:var(--good); border-color: rgba(22,163,74,.25); background: rgba(22,163,74,.06); }
+  .badge.ng{ color:var(--bad); border-color: rgba(224,108,117,.25); background: rgba(224,108,117,.06); }
+
+  .row{
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+    margin-bottom:10px;
+  }
+  input, select, button, textarea{
+    padding:8px 10px;
+    font-size:14px;
+    border:1px solid var(--stroke);
+    border-radius:10px;
+    background:#fff;
+  }
+  button{
+    cursor:pointer;
+    font-weight:900;
+    border-color: rgba(52,152,219,.25);
+    background: rgba(52,152,219,.08);
+  }
+  button.secondary{
+    border-color: var(--stroke);
+    background:#fff;
+    color:var(--muted);
+  }
+  button:active{ transform: translateY(1px); }
+
+  .msg{
+    margin-top:6px;
+    font-size:12px;
+    line-height:1.55;
+    color:var(--muted);
+    white-space: pre-wrap;
+  }
+  .msg.err{ color: var(--bad); }
+  .msg.ok{ color: var(--good); }
+
+  .helpBox{
+    border:1px dashed rgba(52,152,219,.35);
+    background: rgba(52,152,219,.06);
+    border-radius:12px;
+    padding:10px;
+    font-size:12px;
+    color:var(--muted);
+    line-height:1.55;
+  }
+
+  .mini{
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    font-size:12px;
+    background:#0b1220;
+    color:#b8ffb8;
+    padding:10px;
+    border-radius:12px;
+    overflow:auto;
+    border:1px solid rgba(0,0,0,.10);
+  }
+
+  /* ===== 右上：固定SQLエディタ ===== */
+  .editorDock{
+    position: fixed;
+    right: 0;
+    top: 0;
+    width: 55vw;
+    height: var(--editorH);
+    z-index: 2147483000;
+    border-left: 1px solid rgba(0,0,0,.10);
+    background: transparent;
+    padding: 12px 12px 0 12px;
+    pointer-events: none;
+  }
+  .editorCard{
+    pointer-events: auto;
+    height: 100%;
+    background: var(--card);
+    border:1px solid rgba(0,0,0,.12);
+    border-radius: 14px;
+    box-shadow: var(--shadow2);
+    overflow: hidden;
+    display:flex;
+    flex-direction:column;
+  }
+  .toolbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:10px 12px;
+    border-bottom:1px solid var(--stroke);
+    background:#fff;
+    flex: 0 0 auto;
+  }
+  .toolbar .left{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .toggle{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:12px;
+    font-weight:900;
+    color:var(--muted);
+  }
+  .toggle input{ transform: translateY(1px); }
+
+  #sqlEditor{
+    flex: 1 1 auto;
+    width:100%;
+    border:none;
+    outline:none;
+    border-radius:0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    background:#0b1220;
+    color:#b8ffb8;
+    line-height:1.55;
+    padding:14px;
+    overflow:auto;
+    resize:none;
+  }
+
+  /* ===== フローティング窓（ドラッグ可） ===== */
+  .floatWin{
+    position:fixed;
+    z-index:2147483647;
+    background:#fff;
+    border:1px solid rgba(0,0,0,.12);
+    border-radius:14px;
+    box-shadow: var(--shadow2);
+    overflow:hidden;
+    display:block;
+    min-width: 320px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+  }
+  .floatHeader{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding:10px 12px;
+    background: linear-gradient(180deg, #f3f6ff, #ffffff);
+    border-bottom: 1px solid rgba(0,0,0,.08);
+    font-weight: 900;
+    cursor: grab;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:none;
+  }
+  .floatHeader:active{ cursor: grabbing; }
+  .floatBody{
+    padding:10px 12px 12px;
+    overflow:auto;
+    max-height: calc(100vh - 120px);
+  }
+
+  .chip{
+    border:1px solid rgba(52,152,219,.25);
+    background: rgba(52,152,219,.08);
+    color:#1f2937;
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-weight: 900;
+    cursor:pointer;
+  }
+  .chip.secondary{
+    border-color: var(--stroke);
+    background:#fff;
+    color:var(--muted);
+  }
+
+  /* ベース表内 */
+  .grid2{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap:10px;
+  }
+  .subCard{
+    border:1px solid var(--stroke);
+    border-radius:12px;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    background:#fff;
+  }
+  .subHead{
+    padding:8px 10px;
+    background:#fff;
+    border-bottom:1px solid var(--stroke);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    font-weight:900;
+    font-size:12px;
+    color:var(--muted);
+  }
+  .subBody{
+    padding:8px 10px;
+    overflow:auto;
+    min-height:0;
+    max-height: 40vh;
+  }
+
+  /* 表 */
+  table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:6px;
+    font-size:13px;
+  }
+  table, th, td{ border:1px solid #ddd; }
+  th, td{ padding:7px; text-align:left; }
+  th{ background: var(--accent); color:#fff; position:sticky; top:0; }
+
+  .errBox{
+    border:1px solid rgba(224,108,117,.35);
+    background: rgba(224,108,117,.08);
+    color:#7a1b21;
+    border-radius:12px;
+    padding:10px;
+    white-space:pre-wrap;
+    font-size:13px;
+  }
+
+  @media (max-width: 980px){
+    body{ overflow:auto; }
+    .leftPane{ width:100%; height:auto; overflow:visible; }
+    .editorDock{ position: relative; width:100%; height: 55vh; padding: 12px 16px; pointer-events:auto; }
+    .grid2{ grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+
+<body>
+
+<div class="leftPane">
+  <header>
+    <h1>関係演算ウィザード（選択・結合・射影）</h1>
+    <p>
+      左で操作すると、右のSQLとフローティング結果が変わります（自動反映ON）。<br/>
+      迷ったら：<b>②WHEREの値</b> → <b>③列チェック</b> → <b>④実行</b>だけでOK。
+    </p>
+  </header>
+
+  <section class="card">
+    <div class="card-h">
+      <div class="title">やること（最短）</div>
+      <div class="pill"><span class="dot good" id="wizDot"></span><span id="wizText">すぐ動きます</span></div>
+    </div>
+    <div class="body">
+
+      <div class="helpBox">
+        ✅ <b>まず試す</b>：WHEREの値を <b>0030 → 0041</b> に変える → 結果が変わる<br/>
+        ✅ <b>次に</b>：JOINのチェックを外す → product_name が消える（結合の意味が体感できる）<br/>
+        ✅ <b>最後に</b>：列（射影）のチェックを減らす → 列が減る
+      </div>
+
+      <div class="step" id="s0">
+        <h2><span>0) 例の選択</span><span class="badge ok" id="b0">OK</span></h2>
+        <div class="row">
+          <select id="datasetSel">
+            <option value="sales_products">練習（表A=商品 / 表B=売上）</option>
+            <option value="orders_prices">別例（注文 / 価格）</option>
+          </select>
+          <button id="btnExample" type="button">この例に戻す</button>
+        </div>
+        <div class="msg">ベース表と結果は、常にフローティング窓で表示されます（ドラッグで移動）。</div>
+      </div>
+
+      <div class="step" id="s1">
+        <h2><span>1) 結合（JOIN）</span><span class="badge ok" id="b1">OK</span></h2>
+        <div class="row">
+          <label class="toggle"><input type="checkbox" id="joinOn" checked> 結合する</label>
+          <select id="joinType">
+            <option value="INNER">INNER JOIN（両方にあるものだけ）</option>
+            <option value="LEFT">LEFT JOIN（左の表は全部残す）</option>
+          </select>
+        </div>
+        <div class="msg">2つの表を「キー」でつないで、1つの表として扱えるようにします。</div>
+        <div class="msg">式：<div class="mini" id="algJoin"></div></div>
+      </div>
+
+      <div class="step" id="s2">
+        <h2><span>2) 選択（WHERE：行を絞る）</span><span class="badge ok" id="b2">OK</span></h2>
+        <div class="row">
+          <label class="toggle"><input type="checkbox" id="selOn" checked> WHEREを使う</label>
+          <select id="selCol"></select>
+          <select id="selOp">
+            <option value="=">=</option>
+            <option value="!=">!=</option>
+            <option value=">">&gt;</option>
+            <option value="<">&lt;</option>
+            <option value=">=">&gt;=</option>
+            <option value="<=">&lt;=</option>
+            <option value="LIKE">LIKE（%...%）</option>
+          </select>
+          <input id="selVal" type="text" placeholder="例：0030 / 0041 / %パン%" />
+        </div>
+        <div class="msg" id="m2">指定条件に合う行だけを残します。</div>
+        <div class="msg">式：<div class="mini" id="algSel"></div></div>
+      </div>
+
+      <div class="step" id="s3">
+        <h2><span>3) 射影（SELECT列：列を選ぶ）</span><span class="badge ok" id="b3">OK</span></h2>
+        <div class="row">
+          <label class="toggle"><input type="checkbox" id="projOn" checked> 列を選ぶ（射影）</label>
+        </div>
+        <div class="row" id="projCols" style="gap:8px;"></div>
+        <div class="msg" id="m3">必要な列だけ残します（チェックを外すと列が消えます）。</div>
+        <div class="msg">式：<div class="mini" id="algProj"></div></div>
+      </div>
+
+      <div class="step" style="border-style:dashed;">
+        <h2 style="margin-bottom:6px;"><span>4) 実行</span><span class="badge ok" id="b4">OK</span></h2>
+        <div class="row">
+          <button id="btnRunWizard" type="button">ウィザードで実行（安全）</button>
+          <button id="btnResetAll" type="button" class="secondary">条件クリア</button>
+        </div>
+        <div class="msg">
+・基本は「ウィザードで実行」でOK（内部計算なので安定）。<br/>
+・右のSQLを手で触る場合は「このSQLで実行」。
+        </div>
+      </div>
+
+      <div style="height: 18vh;"></div>
+    </div>
+  </section>
+</div>
+
+<!-- 右上：SQL固定 -->
+<div class="editorDock">
+  <div class="editorCard" id="editorCard" aria-label="SQL editor fixed">
+    <div class="toolbar">
+      <div class="left">
+        <div class="title">SQL（固定）</div>
+        <label class="toggle">
+          <input type="checkbox" id="autoSync" checked />
+          左の操作で自動反映
+        </label>
+      </div>
+      <div class="left">
+        <button class="chip secondary" id="btnRunEditor" type="button">このSQLで実行</button>
+        <button class="chip" id="btnBackToWizard" type="button">ウィザードに戻す</button>
+      </div>
+    </div>
+    <div class="msg" id="editHint" style="padding:0 12px 10px;margin:0;color:var(--muted);">自動反映ON：左→SQL→結果が一致</div>
+    <textarea id="sqlEditor" spellcheck="false"></textarea>
+  </div>
+</div>
+
+<!-- フローティング：ベース表 -->
+<div id="baseFloat" class="floatWin" style="width: 680px; height: 46vh;">
+  <div class="floatHeader" id="baseHeader">
+    <span id="baseTitle">ベースの表（表A・表B）</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="chip secondary" id="baseResetPos" type="button">位置リセット</button>
+      <button class="chip secondary" id="baseHide" type="button">隠す</button>
+    </div>
+  </div>
+  <div class="floatBody" id="baseBody">
+    <div class="grid2">
+      <div class="subCard">
+        <div class="subHead"><span id="labelA">表A</span><span class="pill" id="keyA" style="padding:4px 8px;font-size:11px;"><span class="dot good"></span>キー</span></div>
+        <div class="subBody" id="viewA"></div>
+      </div>
+      <div class="subCard">
+        <div class="subHead"><span id="labelB">表B</span><span class="pill" id="keyB" style="padding:4px 8px;font-size:11px;"><span class="dot good"></span>キー</span></div>
+        <div class="subBody" id="viewB"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- フローティング：結果 -->
+<div id="resultFloat" class="floatWin" style="width: 680px; height: 38vh;">
+  <div class="floatHeader" id="resultHeader">
+    <span>結果（JOIN / WHERE / 射影後）</span>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="pill" style="padding:4px 8px;font-size:11px;">
+        <span class="dot good" id="resDot"></span><span id="resText">起動OK</span>
+      </span>
+      <button class="chip secondary" id="resResetPos" type="button">位置リセット</button>
+      <button class="chip secondary" id="resHide" type="button">隠す</button>
+    </div>
+  </div>
+  <div class="floatBody" id="viewR"></div>
+</div>
+
+<script>
+/* ========= util ========= */
+const $ = (q)=>document.querySelector(q);
+const $$ = (q)=>document.querySelectorAll(q);
+const esc = (s)=>String(s).replace(/[&<>"']/g, (m)=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+const uniq = (a)=>[...new Set(a)];
+const clamp = (v,min,max)=>Math.max(min,Math.min(max,v));
+
+function setBadge(el, ok){
+  el.textContent = ok ? "OK" : "注意";
+  el.className = "badge " + (ok ? "ok" : "ng");
+}
+
+/* ========= draggable ========= */
+function makeDraggable(winEl, headerEl){
+  let on=false, dx=0, dy=0;
+  function start(cx, cy){
+    const r = winEl.getBoundingClientRect();
+    on=true; dx=cx-r.left; dy=cy-r.top;
+  }
+  function move(cx, cy){
+    if(!on) return;
+    const w = winEl.offsetWidth;
+    const h = winEl.offsetHeight;
+    const left = clamp(cx - dx, 8, window.innerWidth - w - 8);
+    const top  = clamp(cy - dy, 8, window.innerHeight - h - 8);
+    winEl.style.left = left + "px";
+    winEl.style.top  = top + "px";
+    winEl.style.right = "auto";
+    winEl.style.bottom = "auto";
+  }
+  function end(){ on=false; }
+  headerEl.addEventListener("pointerdown", (e)=>{
+    e.preventDefault();
+    headerEl.setPointerCapture(e.pointerId);
+    start(e.clientX, e.clientY);
+  });
+  headerEl.addEventListener("pointermove", (e)=>move(e.clientX, e.clientY));
+  headerEl.addEventListener("pointerup", end);
+  headerEl.addEventListener("pointercancel", end);
+}
+makeDraggable($("#baseFloat"), $("#baseHeader"));
+makeDraggable($("#resultFloat"), $("#resultHeader"));
+
+/* ========= placement ========= */
+function placeBaseDefault(){
+  const ed = $("#editorCard").getBoundingClientRect();
+  const el = $("#baseFloat");
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  let x = window.innerWidth - w - 12;
+  let y = ed.bottom + 12;
+  if(y + h > window.innerHeight - 12) y = 12;
+  x = clamp(x, 8, window.innerWidth - w - 8);
+  y = clamp(y, 8, window.innerHeight - h - 8);
+  el.style.left = x + "px";
+  el.style.top  = y + "px";
+}
+function placeResultDefault(){
+  const base = $("#baseFloat").getBoundingClientRect();
+  const el = $("#resultFloat");
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  let x = 12;
+  let y = window.innerHeight - h - 12;
+  // なるべくベースの下へ
+  if(base.bottom + 12 + h <= window.innerHeight - 12){
+    x = base.left;
+    y = base.bottom + 12;
+  }
+  x = clamp(x, 8, window.innerWidth - w - 8);
+  y = clamp(y, 8, window.innerHeight - h - 8);
+  el.style.left = x + "px";
+  el.style.top  = y + "px";
+}
+
+/* ========= datasets ========= */
+const datasets = {
+  sales_products: {
+    tables: {
+      A: {
+        id: "products",
+        label: "表A：商品（商品番号→商品名）",
+        key: "product_id",
+        columns: [
+          {k:"product_id",  jp:"商品番号", type:"text"},
+          {k:"product_name",jp:"商品名",   type:"text"},
+        ],
+        rows: [
+          {product_id:"0030", product_name:"りら飴"},
+          {product_id:"0041", product_name:"ねこパン"},
+          {product_id:"0051", product_name:"うさぎケーキ"},
+        ]
+      },
+      B: {
+        id: "sales",
+        label: "表B：売上（売上日・商品番号・個数）",
+        key: "product_id",
+        columns: [
+          {k:"sale_date",  jp:"売上日",   type:"text"},
+          {k:"product_id", jp:"商品番号", type:"text"},
+          {k:"qty",        jp:"個数",     type:"num"},
+        ],
+        rows: [
+          {sale_date:"4/20", product_id:"0030", qty:3},
+          {sale_date:"4/25", product_id:"0041", qty:5},
+          {sale_date:"5/1",  product_id:"0051", qty:8},
+          {sale_date:"7/3",  product_id:"0030", qty:7},
+        ]
+      }
+    },
+    wizardFrom: "B",
+    defaultSelection: { col:"product_id", op:"=", val:"0030" },
+    defaultProjection: ["sale_date","product_id","qty","product_name"]
+  },
+
+  orders_prices: {
+    tables: {
+      A: {
+        id: "prices",
+        label: "表A：価格表（商品番号→定価）",
+        key: "product_id",
+        columns: [
+          {k:"product_id", jp:"商品番号", type:"text"},
+          {k:"price",      jp:"定価",     type:"num"},
+        ],
+        rows: [
+          {product_id:"P01", price:200},
+          {product_id:"P02", price:100},
+          {product_id:"P03", price:150},
+          {product_id:"P04", price: 50},
+        ]
+      },
+      B: {
+        id: "orders",
+        label: "表B：注文（注文番号・商品番号・商品名）",
+        key: "product_id",
+        columns: [
+          {k:"order_id",     jp:"注文番号", type:"num"},
+          {k:"product_id",   jp:"商品番号", type:"text"},
+          {k:"product_name", jp:"商品名",   type:"text"},
+        ],
+        rows: [
+          {order_id:121, product_id:"P01", product_name:"くまペンシル"},
+          {order_id:122, product_id:"P02", product_name:"ねこペンシル"},
+          {order_id:123, product_id:"P03", product_name:"うさぎ消しゴム"},
+          {order_id:124, product_id:"P02", product_name:"ねこペンシル"},
+        ]
+      }
+    },
+    wizardFrom: "B",
+    defaultSelection: { col:"product_id", op:"=", val:"P02" },
+    defaultProjection: ["order_id","product_id","product_name","price"]
+  }
+};
+
+let state = {
+  datasetKey: "sales_products",
+  joinOn: true,
+  joinType: "INNER",
+  selOn: true,
+  selCol: "product_id",
+  selOp: "=",
+  selVal: "0030",
+  projOn: true,
+  projCols: ["sale_date","product_id","qty","product_name"]
+};
+
+const editor = $("#sqlEditor");
+const autoSync = $("#autoSync");
+
+/* ========= render tables ========= */
+function renderTable(columns, rows){
+  let html = `<table><thead><tr>${columns.map(c=>`<th>${esc(c.jp ?? c.k)}</th>`).join("")}</tr></thead><tbody>`;
+  if(!rows.length){
+    html += `<tr><td colspan="${columns.length}" style="text-align:center;color:#999;">(データなし)</td></tr>`;
+  }else{
+    rows.forEach(r=>{
+      html += `<tr>${columns.map(c=>`<td>${esc(r[c.k] ?? "")}</td>`).join("")}</tr>`;
+    });
+  }
+  html += `</tbody></table>`;
+  return html;
+}
+function getDataset(){ return datasets[state.datasetKey]; }
+
+function renderBaseTables(){
+  const ds = getDataset();
+  const A = ds.tables.A, B = ds.tables.B;
+  $("#labelA").textContent = A.label;
+  $("#labelB").textContent = B.label;
+  $("#keyA").innerHTML = `<span class="dot good"></span>キー: ${esc(A.key)}`;
+  $("#keyB").innerHTML = `<span class="dot good"></span>キー: ${esc(B.key)}`;
+  $("#viewA").innerHTML = renderTable(A.columns, A.rows);
+  $("#viewB").innerHTML = renderTable(B.columns, B.rows);
+}
+
+/* ========= wizard columns (join on/off) ========= */
+function getWizardAvailableColumns(){
+  const ds = getDataset();
+  const A = ds.tables.A, B = ds.tables.B;
+  const fromT = (ds.wizardFrom==="A") ? A : B;
+  const joinT = (ds.wizardFrom==="A") ? B : A;
+
+  const out = [];
+  const used = new Set();
+
+  for(const c of fromT.columns){
+    out.push({ ...c, label:`${c.jp ?? c.k}（${c.k}）` });
+    used.add(c.k);
+  }
+  if(!state.joinOn) return out;
+
+  for(const c of joinT.columns){
+    // 同じキー列は1本化する（右側は落とす）
+    if(c.k === joinT.key && joinT.key === fromT.key) continue;
+
+    let k = c.k;
+    if(used.has(k)) k = `${joinT.id}_${k}`;
+    used.add(k);
+    out.push({ ...c, k, label:`${c.jp ?? c.k}（${k}）` });
+  }
+  return out;
+}
+
+function setSelectionOptions(){
+  const cols = getWizardAvailableColumns();
+
+  // WHERE col dropdown
+  const selCol = $("#selCol");
+  selCol.innerHTML = "";
+  cols.forEach(c=>{
+    const o=document.createElement("option");
+    o.value=c.k;
+    o.textContent = c.label;
+    selCol.appendChild(o);
+  });
+  if(!cols.some(c=>c.k===state.selCol)) state.selCol = cols[0]?.k || "product_id";
+  selCol.value = state.selCol;
+
+  // projection checkboxes
+  const projWrap = $("#projCols");
+  projWrap.innerHTML = "";
+  cols.forEach(c=>{
+    const label = document.createElement("label");
+    label.style.display="inline-flex";
+    label.style.alignItems="center";
+    label.style.gap="6px";
+    label.style.border="1px solid var(--stroke)";
+    label.style.padding="6px 10px";
+    label.style.borderRadius="999px";
+    label.style.fontSize="12px";
+    label.style.fontWeight="900";
+    label.style.color="var(--muted)";
+    label.style.background="#fff";
+    label.innerHTML = `<input type="checkbox"> ${esc(c.jp ?? c.k)} <span style="opacity:.65;">(${esc(c.k)})</span>`;
+    const cb = label.querySelector("input");
+    cb.checked = state.projCols.includes(c.k);
+    cb.addEventListener("change", ()=>{
+      const now = new Set(state.projCols);
+      if(cb.checked) now.add(c.k); else now.delete(c.k);
+      state.projCols = [...now];
+      onWizardChange(true);
+    });
+    projWrap.appendChild(label);
+  });
+}
+
+/* ========= wizard direct engine (安定：SQLパーサ不使用) ========= */
+function likeToRegExp(pattern){
+  const escRe = String(pattern).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = "^" + escRe.replace(/%/g, ".*").replace(/_/g, ".") + "$";
+  return new RegExp(re);
+}
+
+function wizardCompute(){
+  const ds = getDataset();
+  const A = ds.tables.A, B = ds.tables.B;
+  const fromT = (ds.wizardFrom==="A") ? A : B;
+  const joinT = (ds.wizardFrom==="A") ? B : A;
+
+  // columns
+  const cols = getWizardAvailableColumns().map(c=>({k:c.k, jp:(c.jp ?? c.k), type:c.type, _orig:c}));
+  const colInfo = new Map(cols.map(c=>[c.k, c]));
+
+  // join build rows
+  let rows = fromT.rows.map(r=>({ ...r }));
+
+  if(state.joinOn){
+    const idx = new Map();
+    joinT.rows.forEach(r=>idx.set(String(r[joinT.key]), r));
+
+    const used = new Set(fromT.columns.map(c=>c.k));
+    const rightKeys = [];
+    for(const c of joinT.columns){
+      if(c.k === joinT.key && joinT.key === fromT.key) continue;
+      let k = c.k;
+      if(used.has(k)) k = `${joinT.id}_${k}`;
+      used.add(k);
+      rightKeys.push({ outKey:k, srcKey:c.k });
+    }
+
+    const out = [];
+    for(const lr of rows){
+      const key = String(lr[fromT.key]);
+      const rr = idx.get(key);
+      if(rr){
+        const merged = { ...lr };
+        rightKeys.forEach(m=> merged[m.outKey] = rr[m.srcKey]);
+        out.push(merged);
+      }else if(state.joinType === "LEFT"){
+        const merged = { ...lr };
+        rightKeys.forEach(m=> merged[m.outKey] = "");
+        out.push(merged);
+      }
+    }
+    rows = out;
+  }
+
+  // WHERE (空なら無効にして“エラーにしない”)
+  if(state.selOn){
+    const vraw = String(state.selVal ?? "").trim();
+    if(vraw){
+      const key = state.selCol;
+      const op = state.selOp;
+      const info = colInfo.get(key);
+      const isNum = info && info.type === "num";
+      const val = isNum ? Number(vraw) : vraw;
+
+      rows = rows.filter(r=>{
+        const cell = r[key];
+        if(op === "LIKE"){
+          const pat = vraw.includes("%") ? vraw : `%${vraw}%`;
+          const re = likeToRegExp(pat);
+          return re.test(String(cell ?? ""));
+        }
+        const a = isNum ? Number(cell) : String(cell ?? "");
+        const b = isNum ? Number(val) : String(val);
+
+        if(op==="=")  return a==b;
+        if(op==="!=") return a!=b;
+        if(op===">")  return a>b;
+        if(op==="<")  return a<b;
+        if(op===">=") return a>=b;
+        if(op==="<=") return a<=b;
+        return false;
+      });
+    }
+  }
+
+  // projection (未選択でも“エラーにしない”→全列扱い)
+  let outCols = cols;
+  if(state.projOn && state.projCols.length){
+    const want = new Set(state.projCols);
+    outCols = cols.filter(c=>want.has(c.k));
+  }
+  const outRows = rows.map(r=>{
+    const o = {};
+    outCols.forEach(c=>o[c.k]=r[c.k]);
+    return o;
+  });
+
+  return { columns: outCols, rows: outRows };
+}
+
+/* ========= SQL生成（表示用） ========= */
+function sqlValueLiteral(colKey, raw){
+  const cols = getWizardAvailableColumns();
+  const info = cols.find(c=>c.k===colKey);
+  if(info && info.type==="num") return String(Number(raw));
+  const s = String(raw ?? "");
+  return `'${s.replace(/'/g,"''")}'`;
+}
+
+function buildSQLFromWizard(){
+  const ds = getDataset();
+  const A = ds.tables.A, B = ds.tables.B;
+  const fromId = (ds.wizardFrom==="A") ? A.id : B.id;
+  const joinId = (ds.wizardFrom==="A") ? B.id : A.id;
+
+  const fromKey = (fromId===A.id) ? A.key : B.key;
+  const joinKey = (joinId===A.id) ? A.key : B.key;
+
+  let selectPart = "*";
+  if(state.projOn && state.projCols.length){
+    selectPart = state.projCols.join(", ");
+  }
+
+  let sql = `-- 関係演算（結合・選択・射影）\n`;
+  sql += `SELECT ${selectPart}\nFROM ${fromId}\n`;
+  if(state.joinOn){
+    sql += `${state.joinType} JOIN ${joinId} ON ${fromId}.${fromKey} = ${joinId}.${joinKey}\n`;
+  }
+  if(state.selOn){
+    const v = String(state.selVal ?? "").trim();
+    if(v){
+      if(state.selOp === "LIKE"){
+        const pat = v.includes("%") ? v : `%${v}%`;
+        sql += `WHERE ${state.selCol} LIKE '${pat.replace(/'/g,"''")}'\n`;
+      }else{
+        sql += `WHERE ${state.selCol} ${state.selOp} ${sqlValueLiteral(state.selCol, v)}\n`;
+      }
+    }
+  }
+  sql += `;\n`;
+  return sql;
+}
+
+/* ========= result render ========= */
+function renderResult(columns, rows){
+  $("#resDot").className = "dot " + (rows.length ? "good" : "bad");
+  $("#resText").textContent = rows.length ? `${rows.length} 行` : "0 行";
+  $("#viewR").innerHTML = renderTable(columns, rows);
+}
+
+/* ========= algebra texts & status ========= */
+function setAlgTexts(){
+  const ds = getDataset();
+  const A = ds.tables.A.id;
+  const B = ds.tables.B.id;
+  const from = (ds.wizardFrom==="A") ? A : B;
+  const join = (ds.wizardFrom==="A") ? B : A;
+
+  $("#algJoin").textContent = state.joinOn ? `(${from}) ⨝ (${join})` : `${from}（結合なし）`;
+
+  const v = String(state.selVal ?? "").trim();
+  const cond = (state.selOn && v) ? `${state.selCol} ${state.selOp} ${v}` : "（条件なし）";
+  $("#algSel").textContent = state.selOn ? `σ_{${cond}}( … )` : `σなし（全行）`;
+
+  const cols = (state.projOn && state.projCols.length) ? state.projCols.join(", ") : "（全列）";
+  $("#algProj").textContent = state.projOn ? `π_{${cols}}( … )` : `πなし（全列）`;
+}
+
+function updateWizardHints(){
+  // WHERE値が空でもエラーにしないが、ヒントは出す
+  const v = String(state.selVal ?? "").trim();
+  const okWhere = (!state.selOn) || !!v;
+  setBadge($("#b2"), okWhere);
+  $("#m2").className = "msg " + (okWhere ? "" : "err");
+  $("#m2").textContent = state.selOn
+    ? (v ? "指定条件に合う行だけを残します。" : "値が空なので、WHEREは今は無効（全行）として動かします。")
+    : "WHEREなし（全行）。";
+
+  const okProj = (!state.projOn) || (state.projCols.length >= 1);
+  setBadge($("#b3"), okProj);
+  $("#m3").className = "msg " + (okProj ? "" : "err");
+  $("#m3").textContent = state.projOn
+    ? (state.projCols.length ? "必要な列だけ残します。" : "列が未選択なので、いったん全列として動かします。")
+    : "射影なし（全列）。";
+}
+
+/* ========= unified run ========= */
+let runTimer=null;
+function scheduleRun(fn){
+  clearTimeout(runTimer);
+  runTimer=setTimeout(fn, 60);
+}
+
+function runWizardSafe(){
+  // 安定：ウィザードは直接計算
+  const out = wizardCompute();
+  renderResult(out.columns, out.rows);
+
+  if(autoSync.checked){
+    editor.value = buildSQLFromWizard();
+  }
+}
+
+function onWizardChange(doRun){
+  updateWizardHints();
+  setAlgTexts();
+
+  if(autoSync.checked){
+    $("#editHint").textContent = "自動反映ON：左→SQL→結果が一致";
+    if(doRun) scheduleRun(runWizardSafe);
+    else runWizardSafe();
+  }else{
+    $("#editHint").textContent = "自動反映OFF：右のSQLで「このSQLで実行」";
+  }
+}
+
+/* ========= SQL parser for editor-run (修正版：WHEREが壊れない) ========= */
+function stripLineComments(sql){
+  let out="", inStr=false;
+  for(let i=0;i<sql.length;i++){
+    const ch=sql[i], nx=sql[i+1];
+    if(ch=="'"){ out+=ch; inStr=!inStr; continue; }
+    if(!inStr && ch==="-" && nx==="-"){
+      while(i<sql.length && sql[i] !== "\n") i++;
+      out+="\n";
+      continue;
+    }
+    out+=ch;
+  }
+  return out;
+}
+function normalizeSql(sql){
+  const s = stripLineComments(String(sql));
+  let out="", inStr=false, ws=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(ch=="'"){ out+=ch; inStr=!inStr; ws=false; continue; }
+    if(!inStr && /\s/.test(ch)){
+      if(!ws){ out+=" "; ws=true; }
+      continue;
+    }
+    out+=ch; ws=false;
+  }
+  return out.trim();
+}
+function firstStatement(sql){
+  const s = normalizeSql(sql);
+  let inStr=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(ch=="'") inStr=!inStr;
+    if(!inStr && ch===";") return s.slice(0,i).trim();
+  }
+  return s.trim();
+}
+function splitCSVOutsideQuotes(s){
+  const out=[]; let cur="", inStr=false;
+  for(let i=0;i<s.length;i++){
+    const ch=s[i];
+    if(ch=="'"){ inStr=!inStr; cur+=ch; continue; }
+    if(!inStr && ch===","){ out.push(cur.trim()); cur=""; continue; }
+    cur+=ch;
+  }
+  if(cur.trim()) out.push(cur.trim());
+  return out;
+}
+function parseValue(valRaw){
+  let v = String(valRaw).trim().replace(/;$/,"").trim();
+  if(/^'.*'$/.test(v)) return v.slice(1,-1).replace(/''/g,"'");
+  if(/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
+  return v;
+}
+function parseSelectSQL(sql){
+  const s = firstStatement(sql);
+  if(!s) throw new Error("SQLが空です。");
+  const m = s.match(/^select\s+(.+?)\s+from\s+([a-zA-Z_]\w*)(?:\s+(?:as\s+)?([a-zA-Z_]\w*))?\s*(.*)$/i);
+  if(!m) throw new Error("SELECT ... FROM ... の形にしてください。");
+
+  const selectPart = m[1].trim();
+  const fromTable = m[2].trim();
+  const fromAlias = (m[3]||"").trim() || null;
+  let rest = (m[4]||"").trim();
+
+  // JOIN（任意）
+  let join = null;
+  const jm = rest.match(/^(?:(inner|left)\s+)?join\s+([a-zA-Z_]\w*)(?:\s+(?:as\s+)?([a-zA-Z_]\w*))?\s+on\s+([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\s*=\s*([a-zA-Z_]\w*)\.([a-zA-Z_]\w*)\s*(.*)$/i);
+  if(jm){
+    join = {
+      type: (jm[1] ? jm[1].toUpperCase() : "INNER"),
+      table: jm[2],
+      alias: (jm[3]||"").trim() || null,
+      onL: { t: jm[4], c: jm[5] },
+      onR: { t: jm[6], c: jm[7] }
+    };
+    rest = (jm[8]||"").trim();
+  }
+
+  // WHERE（任意）
+  let where = null;
+  if(rest){
+    const wm = rest.match(/^where\s+([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)?)\s*(=|!=|<>|>=|<=|>|<|like)\s*(.+)$/i);
+    if(!wm) throw new Error("WHEREは単条件のみ対応（例：col='x' / col>=3 / col LIKE '%x%'）。");
+    let op = wm[2].toUpperCase();
+    if(op==="<>") op="!=";
+    where = { col: wm[1].trim(), op, val: parseValue(wm[3]) };
+  }
+
+  // SELECT列
+  let selectCols = null; // null => *
+  if(selectPart !== "*"){
+    selectCols = splitCSVOutsideQuotes(selectPart).map(x=>x.trim()).filter(Boolean);
+    if(!selectCols.length) throw new Error("SELECT列が空です。");
+  }
+
+  return { fromTable, fromAlias, join, where, selectCols };
+}
+
+/* editor-run：今回の教材DB（2表）で実行 */
+function tableById(ds, id){
+  const A = ds.tables.A, B = ds.tables.B;
+  if(A.id===id) return A;
+  if(B.id===id) return B;
+  throw new Error(`表が見つかりません: ${id}`);
+}
+function buildJoinEngine(ds, parsed){
+  const fromT = tableById(ds, parsed.fromTable);
+  const fromName = parsed.fromTable;
+  const fromAlias = parsed.fromAlias || fromName;
+
+  // columns & resolver sources
+  const outCols = [];
+  const sources = new Map(); // outKey -> [{t, a, c}]
+  const addSource = (outKey, t, a, c)=>{
+    if(!sources.has(outKey)) sources.set(outKey, []);
+    sources.get(outKey).push({t,a,c});
+  };
+
+  // left cols
+  for(const c of fromT.columns){
+    outCols.push({k:c.k, jp:c.jp ?? c.k, type:c.type});
+    addSource(c.k, fromName, fromAlias, c.k);
+  }
+
+  let rows = fromT.rows.map(r=>({ ...r }));
+
+  if(parsed.join){
+    const jt = tableById(ds, parsed.join.table);
+    const jName = parsed.join.table;
+    const jAlias = parsed.join.alias || jName;
+
+    // ON のテーブル名/別名を解決して、left/rightのキーを決める
+    const aliasMap = new Map([
+      [fromName, fromName],[fromAlias, fromName],
+      [jName, jName],[jAlias, jName],
+    ]);
+    const Lresolved = aliasMap.get(parsed.join.onL.t);
+    const Rresolved = aliasMap.get(parsed.join.onR.t);
+    if(!Lresolved || !Rresolved) throw new Error("ON句のテーブル名/別名が不明です。");
+
+    let leftKey, rightKey;
+    if(Lresolved===fromName && Rresolved===jName){
+      leftKey = parsed.join.onL.c; rightKey = parsed.join.onR.c;
+    }else if(Lresolved===jName && Rresolved===fromName){
+      leftKey = parsed.join.onR.c; rightKey = parsed.join.onL.c;
+    }else{
+      throw new Error("JOIN対象がFROMと一致しません。");
+    }
+
+    // right columns: rename collisions / drop duplicate join key
+    const used = new Set(outCols.map(c=>c.k));
+    const rightMap = []; // {outKey, srcKey}
+    for(const c of jt.columns){
+      if(c.k === rightKey && rightKey === leftKey) {
+        // join key is unified: map qualified rightKey -> leftKey
+        addSource(leftKey, jName, jAlias, c.k);
+        continue;
+      }
+      let outKey = c.k;
+      if(used.has(outKey)) outKey = `${jName}_${outKey}`;
+      used.add(outKey);
+      outCols.push({k:outKey, jp:c.jp ?? c.k, type:c.type});
+      addSource(outKey, jName, jAlias, c.k);
+      rightMap.push({outKey, srcKey:c.k});
+    }
+
+    // index right
+    const idx = new Map();
+    jt.rows.forEach(r=>idx.set(String(r[rightKey]), r));
+
+    const outRows = [];
+    for(const lr of rows){
+      const key = String(lr[leftKey]);
+      const rr = idx.get(key);
+      if(rr){
+        const merged = { ...lr };
+        rightMap.forEach(m=> merged[m.outKey] = rr[m.srcKey]);
+        outRows.push(merged);
+      }else if(parsed.join.type === "LEFT"){
+        const merged = { ...lr };
+        rightMap.forEach(m=> merged[m.outKey] = "");
+        outRows.push(merged);
+      }
+    }
+    rows = outRows;
+  }
+
+  // resolver
+  const resolve = (ref)=>{
+    const r = ref.trim();
+    // table.col / alias.col
+    if(r.includes(".")){
+      const [t,col] = r.split(".");
+      // sourcesから探す
+      for(const [outKey, arr] of sources.entries()){
+        if(arr.some(s=> (s.t===t || s.a===t) && s.c===col )) return outKey;
+      }
+      throw new Error(`列が見つかりません: ${ref}`);
+    }
+    // bare: 一意ならOK
+    let hit=null, count=0;
+    for(const [outKey, arr] of sources.entries()){
+      if(arr.some(s=>s.c===r)){
+        hit = outKey;
+        count++;
+      }
+    }
+    if(count===1) return hit;
+    if(count===0) throw new Error(`列が見つかりません: ${ref}`);
+    throw new Error(`列名が曖昧です（table.col を使ってください）: ${ref}`);
+  };
+
+  return { outCols, rows, resolve };
+}
+
+function runEditorSQL(){
+  const ds = getDataset();
+  const parsed = parseSelectSQL(editor.value);
+  const eng = buildJoinEngine(ds, parsed);
+
+  // WHERE
+  let rows = eng.rows;
+  if(parsed.where){
+    const key = eng.resolve(parsed.where.col);
+    const op = parsed.where.op;
+    const val = parsed.where.val;
+
+    const col = eng.outCols.find(c=>c.k===key);
+    const isNum = col && col.type==="num";
+
+    rows = rows.filter(r=>{
+      const cell = r[key];
+
+      if(op==="LIKE"){
+        const re = likeToRegExp(String(val));
+        return re.test(String(cell ?? ""));
+      }
+
+      const a = isNum ? Number(cell) : String(cell ?? "");
+      const b = isNum ? Number(val) : String(val);
+
+      if(op==="=")  return a==b;
+      if(op==="!=") return a!=b;
+      if(op===">")  return a>b;
+      if(op==="<")  return a<b;
+      if(op===">=") return a>=b;
+      if(op==="<=") return a<=b;
+      return false;
+    });
+  }
+
+  // SELECT (projection)
+  let outCols = eng.outCols;
+  if(parsed.selectCols){
+    const keys = parsed.selectCols.map(c=>eng.resolve(c));
+    // 表示名は簡易：元列のjp
+    outCols = keys.map(k=>{
+      const c = eng.outCols.find(x=>x.k===k);
+      return {k, jp: c?.jp ?? k, type:c?.type};
+    });
+    rows = rows.map(r=>{
+      const o={};
+      keys.forEach(k=>o[k]=r[k]);
+      return o;
+    });
+  }
+
+  renderResult(outCols, rows);
+}
+
+/* ========= apply defaults ========= */
+function applyDefaultsForDataset(key){
+  const ds = datasets[key];
+  state.datasetKey = key;
+
+  state.joinOn = true;
+  state.joinType = "INNER";
+
+  state.selOn = true;
+  state.selCol = ds.defaultSelection.col;
+  state.selOp  = ds.defaultSelection.op;
+  state.selVal = ds.defaultSelection.val;
+
+  state.projOn = true;
+  state.projCols = ds.defaultProjection.slice();
+
+  $("#datasetSel").value = key;
+  $("#joinOn").checked = state.joinOn;
+  $("#joinType").value = state.joinType;
+
+  $("#selOn").checked = state.selOn;
+  $("#selOp").value = state.selOp;
+  $("#selVal").value = state.selVal;
+
+  $("#projOn").checked = state.projOn;
+
+  renderBaseTables();
+  setSelectionOptions();
+  $("#selCol").value = state.selCol;
+
+  onWizardChange(false);
+  runWizardSafe(); // 起動直後に必ず結果が出る
+}
+
+/* ========= events ========= */
+$("#datasetSel").addEventListener("change", ()=> applyDefaultsForDataset($("#datasetSel").value));
+$("#btnExample").addEventListener("click", ()=> applyDefaultsForDataset($("#datasetSel").value));
+
+$("#joinOn").addEventListener("change", ()=>{
+  state.joinOn = $("#joinOn").checked;
+  setSelectionOptions();
+  onWizardChange(true);
+});
+$("#joinType").addEventListener("change", ()=>{
+  state.joinType = $("#joinType").value;
+  onWizardChange(true);
+});
+
+$("#selOn").addEventListener("change", ()=>{ state.selOn = $("#selOn").checked; onWizardChange(true); });
+$("#selCol").addEventListener("change", ()=>{ state.selCol = $("#selCol").value; onWizardChange(true); });
+$("#selOp").addEventListener("change", ()=>{ state.selOp = $("#selOp").value; onWizardChange(true); });
+$("#selVal").addEventListener("input", ()=>{ state.selVal = $("#selVal").value; onWizardChange(true); });
+
+$("#projOn").addEventListener("change", ()=>{ state.projOn = $("#projOn").checked; onWizardChange(true); });
+
+$("#btnRunWizard").addEventListener("click", ()=>{
+  autoSync.checked = true;
+  $("#editHint").textContent = "自動反映ON：左→SQL→結果が一致";
+  runWizardSafe();
+});
+
+$("#btnResetAll").addEventListener("click", ()=>{
+  state.joinOn = true;
+  state.joinType = "INNER";
+  state.selOn = false;
+  state.selVal = "";
+  state.selOp = "=";
+  state.projOn = true;
+  // クリア後も「何が起こるか」わかるように、列は全選択に近い初期へ戻す
+  state.projCols = getWizardAvailableColumns().map(c=>c.k);
+
+  $("#joinOn").checked = state.joinOn;
+  $("#joinType").value = state.joinType;
+
+  $("#selOn").checked  = state.selOn;
+  $("#selOp").value    = state.selOp;
+  $("#selVal").value   = state.selVal;
+
+  $("#projOn").checked = state.projOn;
+
+  setSelectionOptions();
+  onWizardChange(false);
+  runWizardSafe();
+});
+
+/* autoSync ONにした瞬間、必ずウィザード→SQLへ同期（ズレ防止） */
+autoSync.addEventListener("change", ()=>{
+  if(autoSync.checked){
+    $("#editHint").textContent = "自動反映ON：左→SQL→結果が一致";
+    runWizardSafe();
+  }else{
+    $("#editHint").textContent = "自動反映OFF：右のSQLで「このSQLで実行」";
+  }
+});
+
+/* エディタ編集で自動反映OFF */
+editor.addEventListener("input", ()=>{
+  if(autoSync.checked){
+    autoSync.checked = false;
+    $("#editHint").textContent = "手入力中：自動反映OFF（「このSQLで実行」で結果更新）";
+  }
+});
+
+$("#btnRunEditor").addEventListener("click", ()=>{
+  try{
+    runEditorSQL();
+  }catch(e){
+    $("#resDot").className="dot bad";
+    $("#resText").textContent="エラー";
+    $("#viewR").innerHTML = `<div class="errBox">エラー: ${esc(e.message)}\n\n（対応SQL）\n- SELECT 列 FROM 表\n- [INNER|LEFT] JOIN 表 ON t1.k=t2.k（任意）\n- WHERE は単条件のみ（=, !=, >, <, >=, <=, LIKE）\n- 列は table.col も可</div>`;
+  }
+});
+
+$("#btnBackToWizard").addEventListener("click", ()=>{
+  autoSync.checked = true;
+  $("#editHint").textContent = "自動反映ON：左→SQL→結果が一致";
+  runWizardSafe();
+});
+
+/* floats */
+$("#baseHide").addEventListener("click", ()=>{ $("#baseFloat").style.display="none"; });
+$("#resHide").addEventListener("click", ()=>{ $("#resultFloat").style.display="none"; });
+
+$("#baseResetPos").addEventListener("click", ()=>{
+  $("#baseFloat").style.display="block";
+  placeBaseDefault();
+});
+$("#resResetPos").addEventListener("click", ()=>{
+  $("#resultFloat").style.display="block";
+  placeResultDefault();
+});
+
+window.addEventListener("resize", ()=>{
+  const bf = $("#baseFloat");
+  const rf = $("#resultFloat");
+  [bf, rf].forEach(el=>{
+    if(el.style.display==="none") return;
+    const r = el.getBoundingClientRect();
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const x = clamp(r.left, 8, window.innerWidth - w - 8);
+    const y = clamp(r.top,  8, window.innerHeight - h - 8);
+    el.style.left = x + "px";
+    el.style.top  = y + "px";
+  });
+});
+
+/* init */
+applyDefaultsForDataset("sales_products");
+setTimeout(()=>{ placeBaseDefault(); placeResultDefault(); }, 0);
+</script>
+
+</body>
+</html>
